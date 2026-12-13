@@ -1,0 +1,11 @@
+<project name="ciel">
+    <session end="20261213-120800" start="20261213-101304"/>
+    <help source="/home/jpl/.factory/dox/go1.14.4.chm" tag="Go Help"/>
+    <language>Go</language>
+    <toolkit>Raw</toolkit>
+    <created>20261213-101304</created>
+    <modified>20261213-120800</modified>
+    <main>%MAIN_FILE%</main>
+    <helpfiles/>
+    <sessions/>
+</project>
