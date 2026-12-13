@@ -456,6 +456,9 @@ func (e *CielEnv) current() program {
 
 func (e *CielEnv) buildSource(p program) string {
 	var sb strings.Builder
+	// Headers such as shell.h use these to know when statements are replayed.
+	sb.WriteString("#define _DEFAULT_SOURCE 1\n#define CIEL_REPL 1\n")
+	sb.WriteString("static int ciel_replaying = 1;\n")
 	for _, inc := range e.Config.Includes {
 		sb.WriteString(formatIncludeDirective(inc) + "\n")
 	}
@@ -481,6 +484,7 @@ func (e *CielEnv) buildSource(p program) string {
 	for _, s := range p.session {
 		sb.WriteString("    " + s + "\n")
 	}
+	sb.WriteString("    ciel_replaying = 0;\n")
 	// Everything printed before this marker comes from the replay and is hidden.
 	sb.WriteString(`    fputs("\001CIEL_BEGIN\001", stdout);` + "\n")
 	if p.stmt != "" {
@@ -566,7 +570,15 @@ func (e *CielEnv) compile(source string, run bool) (res result, compileErr, runE
 	cmd.Stdout = out
 	cmd.Stderr = out
 	cmd.WaitDelay = time.Second
+	// cd() in shell.h writes the new directory to this file.
+	cwdFile := filepath.Join(tmpDir, "cwd")
+	cmd.Env = append(os.Environ(), "CIEL_CWD_FILE="+cwdFile)
 	runErr = cmd.Run()
+	if dir, err := os.ReadFile(cwdFile); err == nil {
+		if err := os.Chdir(string(dir)); err != nil {
+			fmt.Printf("cd: %v\n", err)
+		}
+	}
 
 	if out.begun {
 		res.output = out.buf.String()
@@ -1060,6 +1072,8 @@ func (e *CielEnv) handleCommand(trimmed string) bool {
 		var src []string
 		for _, l := range strings.Split(e.buildSource(e.current()), "\n") {
 			if !strings.Contains(l, `\001CIEL_`) {
+				// Outside the REPL the statements run for real.
+				l = strings.Replace(l, "ciel_replaying = 1;", "ciel_replaying = 0;", 1)
 				src = append(src, l)
 			}
 		}
